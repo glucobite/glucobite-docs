@@ -1,0 +1,29 @@
+# Reference hlavního sestavení zprávy pro lékaře
+
+[Reference](../README.md) · [Sestavení celé zprávy](../../technika/report-skladani.md) · [Vykreslení](../../technika/report-vykresleni-a-ovladani.md)
+
+Jedna hlavní Pythonová funkce skládá dlouhou reportovou šablonu. Pomocné funkce a jejich identity jsou zachované. Současný formátovací doplněk popisuje jen přesně vymezené regiony a lokální textovou roli; není novým úplným vykonáním nebo přezkumem všech větví.
+
+## Modul `backend/routers/report_html.py`
+
+<a id="symbol-cf64a715546183f0"></a>
+### `_build_html`
+
+**ID:** `SYMBOL-cf64a715546183f0` · **Umístění:** `backend/routers/report_html.py:3477`
+
+```python
+_build_html(data, agp: list, for_pdf: bool=False, expires_str: str='', remaining_str: str='', snapshots: list | None=None, locale: str='cs') -> str
+```
+
+Sestaví úplnou HTML zprávu pro lékaře z připraveného reportového modelu, včetně dostupnosti jednotlivých částí, souhrnů, tabulek, grafových dat, citací a jazykové podoby.
+
+Renderer používá serverové formátovače a lokální textovou roli `nc` v denních profilech. Současná vymezená změna zahrnuje šest zobrazovacích oblastí, včetně tooltipů a dynamických denních textů; nemění jejich datové souřadnice, klinické prahy nebo dávkové vzorce. `None`/null/NaN/Infinity nemají jednu globální politiku a `nc` pro nullish vstup vrací prázdný text, nikoli nulu. [Úplný výklad role a callerů](report-format-cisel.md#denni-karty-nc) a [přesná mapa regionů](../../technika/report-format-cisel.md#soucasne-oblasti-formatovani) vymezují tento statický doplněk odděleně od starších důkazů.
+
+**Ohraničený textový doplněk k 6. 11. 2026:** V části časování jídel pracuje renderer s výsledkem `korelace_z_r_n_r14`. Stav `sila == "zatim_nejiste"` volí zvláštní popisek a brání zapnutí korelačního příznaku navazujícího upozornění. Jsou-li přítomny obě meze, připraví text označený `95% interval` se znaménkem a dvěma desetinnými místy; podmínka počtu dnů používá původní `_ew_corr_n`, nikoli helperem normalizované `n`. Upozornění může zapnout také samostatný blok pozdního jídla, takže nejistota korelace nevypíná celou tuto větev. U prvního bloku přezkum zahrnuje úplné skládání textu s citací a jeho uzavřením. Posouzeny jsou pouze dvě současné textové jednotky na řádcích `3804–3815` a `3824–3869` a potřebné rozhraní; celý renderer, statistické výpočty, klinická interpretace ani nové vykreslení tím ověřeny nejsou. Nové ruční případy zůstávají **NOT_EXECUTED**.
+
+**Vstupy, výsledek, účinky a meze:** Data je vnitřní model s CGM, inzulinem, kvalitou, obdobím a advanced; agp jsou hotové percentily, snapshots volitelná historie, expires_str/remaining_str texty či cache značky platnosti. Vrací str úplného HTML. For_pdf=False vloží společný Chart.js inicializátor; True jej potlačí, ale nevytváří PDF a neodstraní ostatní skripty. Locale ovládá vnitřní překlad a dočasný číselný kontext; veřejná cesta nyní vynucuje cs. Volajícím je _build_report_artifact: po přípravě dat/ISF/snapshotů předává renderer do report_jobs.run_cpu. Nemá DB parametr, síťové či poštovní volání; čte časový kontext a nynější čas, pomocník tagů kontroluje místní existenci knihoven. Není tedy deterministickou čistou matematickou funkcí. Dekorátor obnoví jazykový kontext ve finally. Postup: rozliší osobní/mezinárodní měřítka a dostupnost, připraví popisky a kompatibilní fallbacky, vytvoří menší agregace a prioritní výběry, složí hlavní a lékařské HTML, očísluje citace a přeloží. Starší důkazy zachycují konkrétní bloky a snímky, nikoli nový běh celého současného těla. Současný formátovací doplněk je pouze statický a předchozí úspěšné kontroly neopakuje. Chyby atributů, typů, indexů nebo formátování mohou projít ven; hlavní tělo není obecný validátor ani univerzální záchyt chyb. Texty neescapuje plošně. Jméno pacienta (`data.patient_name`) v současném kódu repozitáře (N6; projektové doklady uvádějí backend **1.54.2 nasazený 6. listopadu 2026 v 06:51**, viz [datované vydání](../../zmeny/vydani.md#nasazeni-run8-20261106); nejde o zde ověřený běh reportu) escapuje přes `_esc` na všech třech místech: lékařský souhrn, tisková hlavička a hlavní hlavička. Výstup sám neověřuje token, expiraci, cache, doručení knihoven, počet tiskových stran ani klinickou vhodnost. Podrobný postup a brány jsou v modulovém kontextu; vlastní nested helpery zůstávají ve svých dříve zveřejněných kartách, vložený grafový JS má samostatnou navazující referenci; nové vykonání všech grafů a producenti zůstávají otevřené.
+
+**Současný kód** (HEAD `828e9871a`; popsané změny jsou i v nasazeném backendu 1.56.0, revize `1dae80729`, nasazeno 18. 11. 2026): Seznam varování kvality bere `data.quality.report_warnings` (jídla jen za uzavřené dny, R-2 c, 3. 11. 2026); u starší cache bez tohoto pole původní `warnings`. Box dodržení cíle posledního jídla je při 0 dnech neutrálně šedý (R-2 b), odznaky „Exploratorni“ u porovnání GMI a HbA1c (`_badge_expl`) a u odhadu ISF (`_isf_badge`) jsou místo zelených žluté (Z-1), modrý odznak `EB` u dalších sekcí zůstává, a věta „Casovani vecere probrat s lekarem.“ je pryč (RUN8 B4). Statistické výpočty a prahy se nemění. Od commitu `ff281cb91` (17. 11. 2026; verze backendu 1.56.0, nasazená 18. 11. 2026 z revize `1dae80729`; dřívější backend 1.55.3 z revize `035b7b1a9` tuto změnu neměl) uvádí upozornění „Vikendovy vzorec“ rozdíl TIR mezi víkendem a pracovními dny v procentních bodech („p. b.“) místo znaku „%“; podmínka zobrazení (absolutní rozdíl nad 10) a výpočet se nemění.
+
+**Souvislosti:** [Kroky, kontrakt a dostupnost](../../technika/report-skladani.md), [příprava](../../technika/report-priprava.md), [souhrnné panely](../../technika/report-souhrnne-panely.md), [grafy](../../technika/report-grafy.md), [zdroje a jazyk](../../technika/jazyk-reportu.md), [důkazy](../../vyvoj/overeni-dokumentace.md#overeni-report-main-20261023).
+
